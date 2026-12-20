@@ -8,14 +8,16 @@
     "test": "npm --prefix frontend test",
     "start": "node backend/index.js",
     "dev": "nodemon backend/index.js",
+    "start:csharp": "dotnet run --project backend-csharp/CollaborativePlatform.csproj",
+    "dev:csharp": "dotnet watch --project backend-csharp/CollaborativePlatform.csproj",
     "build": "npm --prefix frontend run build"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "better-sqlite3": "^11.10.0",
     "express": "^4.19.2",
+    "pg": "^8.23.1",
     "socket.io": "^4.7.5",
     "yjs": "^13.6.33"
   },

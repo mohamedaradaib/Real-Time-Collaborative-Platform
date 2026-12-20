@@ -13,29 +13,33 @@ Real-Time Collaborative Platform is a shared Markdown writing app where people c
 ## Tech Stack
 - JavaScript
 - TypeScript
+- C#
 - HTML
 - CSS
 - React
 - Vite
 - Node.js
+- ASP.NET Core
 - Express.js
-- SQLite
+- PostgreSQL
 - Socket.IO
 - Yjs
 
 ## How It Works
-Yjs merges document edits, and Socket.IO syncs room presence, cursors, and chat. Documents and chat history are stored per room in SQLite; new participants receive the latest 100 messages. Rooms have no sign-in, so anyone with a room link can join. This is a demo, so avoid sharing sensitive content.
+Yjs merges document edits, and Socket.IO syncs room presence, cursors, and chat. Documents and chat history are stored per room in PostgreSQL; new participants receive the latest 100 messages. Rooms have no sign-in, so anyone with a room link can join.
 
 ## Getting Started
 ### Prerequisites
 - Node.js
+- Docker 
+- PostgreSQl
 
 ### Installation
 
 1. Clone the repository and install backend dependencies from the project root:
 ```bash
-git clone https://github.com/mohamedaradaib/Collaborative-Editor
-cd Collaborative-Editor
+git clone https://github.com/mohamedaradaib/Collaborative-Platform
+cd Collaborative-Platform
 npm install
 ```
 
@@ -47,6 +51,11 @@ npm --prefix frontend install
 ### Run the Application
 
 Open two terminals from the project root.
+
+#### Start PostgreSQL
+```bash
+docker compose up -d postgres
+```
 
 #### Terminal 1: Start the backend
 ```bash

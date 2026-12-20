@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -13,6 +12,7 @@ import { replaceSharedText } from "../src/shared-text.js";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 const backendEntry = path.join(projectRoot, "backend", "index.js");
+const databaseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
 
 const getFreePort = async () => new Promise((resolve, reject) => {
   const server = createServer();
@@ -23,10 +23,10 @@ const getFreePort = async () => new Promise((resolve, reject) => {
   });
 });
 
-const startBackend = async (port, databasePath) => {
+const startBackend = async (port) => {
   const child = spawn(process.execPath, [backendEntry], {
     cwd: projectRoot,
-    env: { ...process.env, PORT: String(port), DATABASE_PATH: databasePath },
+    env: { ...process.env, PORT: String(port), DATABASE_URL: databaseUrl },
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -117,25 +117,25 @@ const joinRoomWithChatHistory = async (client, roomId, userName) => {
 };
 
 test("collaboration broadcasts edits and cursors, then restores saved content", {
+  skip: !databaseUrl && "Set TEST_DATABASE_URL or DATABASE_URL to run PostgreSQL integration tests.",
   timeout: 25000,
 }, async () => {
-  const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "collaborative-editor-test-"));
-  const databasePath = path.join(temporaryDirectory, "editor.sqlite");
   const port = await getFreePort();
   const serverUrl = `http://127.0.0.1:${port}`;
+  const roomId = `integration-${randomUUID()}`;
   let backend;
   let firstClient;
   let secondClient;
   let restoredClient;
 
   try {
-    backend = await startBackend(port, databasePath);
+    backend = await startBackend(port);
     firstClient = await connectClient(serverUrl);
     secondClient = await connectClient(serverUrl);
 
-    const firstDocument = await joinRoom(firstClient, "integration-room", "Ada");
+    const firstDocument = await joinRoom(firstClient, roomId, "Ada");
     const duplicateNamePresence = nextEvent(firstClient, "userJoined");
-    const secondDocument = await joinRoom(secondClient, "integration-room", "Ada");
+    const secondDocument = await joinRoom(secondClient, roomId, "Ada");
     assert.deepEqual(await duplicateNamePresence, [
       { socketId: firstClient.id, userName: "Ada" },
       { socketId: secondClient.id, userName: "Ada" },
@@ -149,8 +149,12 @@ test("collaboration broadcasts edits and cursors, then restores saved content", 
         update: Y.encodeStateAsUpdate(firstDocument),
       }, resolve);
     });
-    const [update, acknowledgement] = await Promise.all([remoteUpdate, writeAcknowledgement]);
-    assert.equal(acknowledgement?.ok, true);
+    const acknowledgement = await writeAcknowledgement;
+    if (!acknowledgement?.ok) {
+      await remoteUpdate.catch(() => {});
+    }
+    assert.equal(acknowledgement?.ok, true, JSON.stringify(acknowledgement));
+    const update = await remoteUpdate;
     Y.applyUpdate(secondDocument, update);
     assert.equal(secondDocument.getText("title").toString(), "Integration notes");
     assert.equal(secondDocument.getText("source").toString(), "Shared body");
@@ -177,10 +181,10 @@ test("collaboration broadcasts edits and cursors, then restores saved content", 
     secondClient.disconnect();
     secondClient = null;
     await stopBackend(backend);
-    backend = await startBackend(port, databasePath);
+    backend = await startBackend(port);
 
     restoredClient = await connectClient(serverUrl);
-    const restoredDocument = await joinRoom(restoredClient, "integration-room", "Sam");
+    const restoredDocument = await joinRoom(restoredClient, roomId, "Sam");
     assert.equal(restoredDocument.getText("title").toString(), "Integration notes");
     assert.equal(restoredDocument.getText("source").toString(), "Shared body");
   } finally {
@@ -188,29 +192,28 @@ test("collaboration broadcasts edits and cursors, then restores saved content", 
     secondClient?.disconnect();
     restoredClient?.disconnect();
     await stopBackend(backend);
-    rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 });
 
 test("room chat broadcasts messages, validates input, and restores history", {
+  skip: !databaseUrl && "Set TEST_DATABASE_URL or DATABASE_URL to run PostgreSQL integration tests.",
   timeout: 25000,
 }, async () => {
-  const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "collaborative-editor-chat-test-"));
-  const databasePath = path.join(temporaryDirectory, "editor.sqlite");
   const port = await getFreePort();
   const serverUrl = `http://127.0.0.1:${port}`;
+  const roomId = `chat-${randomUUID()}`;
   let backend;
   let firstClient;
   let secondClient;
   let restoredClient;
 
   try {
-    backend = await startBackend(port, databasePath);
+    backend = await startBackend(port);
     firstClient = await connectClient(serverUrl);
     secondClient = await connectClient(serverUrl);
 
-    assert.deepEqual(await joinRoomWithChatHistory(firstClient, "chat-room", "Ada"), []);
-    assert.deepEqual(await joinRoomWithChatHistory(secondClient, "chat-room", "Sam"), []);
+    assert.deepEqual(await joinRoomWithChatHistory(firstClient, roomId, "Ada"), []);
+    assert.deepEqual(await joinRoomWithChatHistory(secondClient, roomId, "Sam"), []);
 
     const deliveredMessage = nextEvent(secondClient, "newMessage");
     const acknowledgement = new Promise((resolve) => {
@@ -218,7 +221,7 @@ test("room chat broadcasts messages, validates input, and restores history", {
     });
     const [message, response] = await Promise.all([deliveredMessage, acknowledgement]);
     assert.deepEqual(response, { ok: true });
-    assert.equal(message.id, 1);
+    assert.ok(message.id > 0);
     assert.equal(message.userName, "Ada");
     assert.equal(message.text, "Hello team!");
     assert.equal(Number.isNaN(Date.parse(message.createdAt)), false);
@@ -237,18 +240,15 @@ test("room chat broadcasts messages, validates input, and restores history", {
     secondClient.disconnect();
     secondClient = null;
     await stopBackend(backend);
-    backend = await startBackend(port, databasePath);
+    backend = await startBackend(port);
 
     restoredClient = await connectClient(serverUrl);
-    assert.deepEqual(
-      await joinRoomWithChatHistory(restoredClient, "chat-room", "Alex"),
-      [message]
-    );
+    const history = await joinRoomWithChatHistory(restoredClient, roomId, "Alex");
+    assert.deepEqual(history, [message]);
   } finally {
     firstClient?.disconnect();
     secondClient?.disconnect();
     restoredClient?.disconnect();
     await stopBackend(backend);
-    rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 });
