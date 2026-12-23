@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using CollaborativePlatform;
 using Microsoft.AspNetCore.SignalR;
-using Npgsql;
+using Microsoft.Data.SqlClient;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,8 +21,8 @@ builder.Services.AddSignalR();
 var configuredDatabase = builder.Configuration["DATABASE_URL"]
     ?? builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException(
-        "Set DATABASE_URL or ConnectionStrings:Default to a PostgreSQL connection string.");
-var store = new RoomStore(BuildConnectionString(configuredDatabase));
+        "Set DATABASE_URL or ConnectionStrings:Default to a Microsoft SQL Server connection string.");
+var store = new RoomStore(configuredDatabase);
 await store.InitializeAsync();
 builder.Services.AddSingleton(store);
 builder.Services.AddSingleton(new ConcurrentDictionary<string, ConcurrentDictionary<string, RoomUser>>());
@@ -43,35 +43,3 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapGet("/", () => Results.Redirect("/health"));
 
 app.Run();
-
-static string BuildConnectionString(string configuredDatabase)
-{
-    if (!Uri.TryCreate(configuredDatabase, UriKind.Absolute, out var uri)
-        || uri.Scheme is not ("postgres" or "postgresql"))
-    {
-        return configuredDatabase;
-    }
-
-    var credentials = uri.UserInfo.Split(':', 2);
-    var connectionString = new NpgsqlConnectionStringBuilder
-    {
-        Host = uri.Host,
-        Port = uri.IsDefaultPort ? 5432 : uri.Port,
-        Username = Uri.UnescapeDataString(credentials[0]),
-        Password = credentials.Length > 1 ? Uri.UnescapeDataString(credentials[1]) : "",
-        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'))
-    };
-
-    foreach (var parameter in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
-    {
-        var parts = parameter.Split('=', 2);
-        if (parts.Length == 2
-            && Uri.UnescapeDataString(parts[0]).Equals("sslmode", StringComparison.OrdinalIgnoreCase))
-        {
-            var sslMode = Uri.UnescapeDataString(parts[1]).Replace("-", "", StringComparison.Ordinal);
-            connectionString.SslMode = Enum.Parse<SslMode>(sslMode, ignoreCase: true);
-        }
-    }
-
-    return connectionString.ConnectionString;
-}

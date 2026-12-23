@@ -21,19 +21,17 @@ Real-Time Collaborative Platform is a shared Markdown writing app where people c
 - Node.js
 - ASP.NET Core
 - Express.js
-- PostgreSQL
+- Microsoft SQL Server
 - Socket.IO
 - Yjs
 
 ## How It Works
-Yjs merges document edits, and Socket.IO syncs room presence, cursors, and chat. Documents and chat history are stored per room in PostgreSQL; new participants receive the latest 100 messages. Rooms have no sign-in, so anyone with a room link can join.
+Yjs merges document edits, and Socket.IO syncs room presence, cursors, and chat. Documents and chat history are stored per room in Microsoft SQL Server; new participants receive the latest 100 messages. Rooms have no sign-in, so anyone with a room link can join.
 
 ## Getting Started
-### Prerequisites
-- Node.js
-- Docker 
-- PostgreSQl
 
+### Prerequisites
+- Microsoft SQL Server
 ### Installation
 
 1. Clone the repository and install backend dependencies from the project root:
@@ -47,16 +45,18 @@ npm install
 ```bash
 npm --prefix frontend install
 ```
-
 ### Run the Application
 
 Open two terminals from the project root.
 
-#### Start PostgreSQL
+#### Start Microsoft SQL Server
 ```bash
-docker compose up -d postgres
+docker compose up -d sqlserver
 ```
-
+Set `DATABASE_URL` to a SQL Server connection string before starting a backend:
+```bash
+export DATABASE_URL="Server=<your-server>;Database=master;User Id=sa;Password=<your-password>;Encrypt=true;TrustServerCertificate=true"
+```
 #### Terminal 1: Start the backend
 ```bash
 npm start

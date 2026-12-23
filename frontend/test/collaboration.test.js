@@ -117,7 +117,7 @@ const joinRoomWithChatHistory = async (client, roomId, userName) => {
 };
 
 test("collaboration broadcasts edits and cursors, then restores saved content", {
-  skip: !databaseUrl && "Set TEST_DATABASE_URL or DATABASE_URL to run PostgreSQL integration tests.",
+  skip: !databaseUrl && "Set TEST_DATABASE_URL or DATABASE_URL to run Microsoft SQL Server integration tests.",
   timeout: 25000,
 }, async () => {
   const port = await getFreePort();
@@ -196,7 +196,7 @@ test("collaboration broadcasts edits and cursors, then restores saved content", 
 });
 
 test("room chat broadcasts messages, validates input, and restores history", {
-  skip: !databaseUrl && "Set TEST_DATABASE_URL or DATABASE_URL to run PostgreSQL integration tests.",
+  skip: !databaseUrl && "Set TEST_DATABASE_URL or DATABASE_URL to run Microsoft SQL Server integration tests.",
   timeout: 25000,
 }, async () => {
   const port = await getFreePort();
