@@ -26,7 +26,7 @@ Real-Time Collaborative Platform is a shared Markdown writing app where people c
 - Yjs
 
 ## How It Works
-Yjs merges document edits, and Socket.IO syncs room presence, cursors, and chat. Documents and chat history are stored per room in Microsoft SQL Server; new participants receive the latest 100 messages. Rooms have no sign-in, so anyone with a room link can join.
+Yjs merges document edits, and Socket.IO syncs room presence, cursors, and chat. Documents and chat history are stored per room in Microsoft SQL Server. Rooms have no sign-in, so anyone with a room link can join.
 
 ## Getting Started
 
