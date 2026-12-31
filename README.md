@@ -17,7 +17,7 @@ Real-Time Collaborative Platform is a shared Markdown writing app where people c
 - HTML
 - CSS
 - React
-- Vite
+- Next.js
 - Node.js
 - ASP.NET Core
 - Express.js
@@ -47,7 +47,7 @@ npm --prefix frontend install
 ```
 ### Run the Application
 
-Open two terminals from the project root.
+Open three terminals from the project root.
 
 #### Start Microsoft SQL Server
 ```bash
@@ -64,7 +64,7 @@ npm start
 
 #### Terminal 2: Start the frontend
 ```bash
-npm --prefix frontend run dev -- --host 0.0.0.0
+npm run dev:frontend
 ```
 
 ## Live Demo
