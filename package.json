@@ -8,6 +8,7 @@
     "test": "npm --prefix frontend test",
     "start": "node backend/index.js",
     "dev": "nodemon backend/index.js",
+    "dev:frontend": "npm --prefix frontend run dev",
     "start:csharp": "dotnet run --project backend-csharp/CollaborativePlatform.csproj",
     "dev:csharp": "dotnet watch --project backend-csharp/CollaborativePlatform.csproj",
     "build": "npm --prefix frontend run build"
