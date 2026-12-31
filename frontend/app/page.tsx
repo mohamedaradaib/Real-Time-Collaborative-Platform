@@ -1,11 +1,13 @@
+"use client";
+
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import "./App.css";
+import Link from "next/link";
 import io from "socket.io-client";
 import * as Y from "yjs";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { normalizeYjsUpdate, replaceSharedText } from "./shared-text.js";
+import { normalizeYjsUpdate, replaceSharedText } from "../src/shared-text.js";
 
 interface RoomUser {
   socketId: string;
@@ -40,9 +42,9 @@ const formatMessageTime = (createdAt: string) =>
   new Date(createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 const socketUrl =
-  import.meta.env.VITE_SERVER_URL ||
-  window.location.origin;
-const socket = io(socketUrl);
+  process.env.NEXT_PUBLIC_SERVER_URL ||
+  (typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:5000");
+const socket = io(socketUrl, { autoConnect: false });
 const cursorColors = ["#d1495b", "#2878b5", "#2a9d8f", "#a568c5", "#c87900"];
 
 const getCursorColor = (socketId) => {
@@ -154,7 +156,9 @@ const App = () => {
   const [joined, setJoined] = useState(false);
   const [documentReady, setDocumentReady] = useState(false);
   const [roomId, setRoomId] = useState(
-    () => new URLSearchParams(window.location.search).get("room") || ""
+    () => typeof window === "undefined"
+      ? ""
+      : new URLSearchParams(window.location.search).get("room") || ""
   );
   const [userName, setUserName] = useState("");
   const [title, setTitle] = useState("");
@@ -171,6 +175,7 @@ const App = () => {
   const [paperHeight, setPaperHeight] = useState(0);
   const [saveStatus, setSaveStatus] = useState("Saved");
   const [shareStatus, setShareStatus] = useState("");
+  const [sharedDoc, setSharedDoc] = useState<Y.Doc | null>(null);
   const ydocRef = useRef<Y.Doc | null>(null);
   const textObserverRef = useRef<(() => void) | null>(null);
   const titleObserverRef = useRef<(() => void) | null>(null);
@@ -183,6 +188,8 @@ const App = () => {
   const saveSequenceRef = useRef(0);
 
   useEffect(() => {
+    socket.connect();
+
     socket.on("userJoined", (users) => {
       setUsers(normalizeRoomUsers(users));
     });
@@ -248,6 +255,7 @@ const App = () => {
       socket.off("chatHistory", applyChatHistory);
       socket.off("newMessage", applyChatMessage);
       socket.off("userTyping");
+      socket.disconnect();
     };
   }, []);
 
@@ -296,6 +304,7 @@ const App = () => {
       sharedTitle.observe(handleTitleChange);
       sharedDoc.on("update", handleDocumentUpdate);
       ydocRef.current = sharedDoc;
+      setSharedDoc(sharedDoc);
       textObserverRef.current = handleTextChange;
       titleObserverRef.current = handleTitleChange;
       updateHandlerRef.current = handleDocumentUpdate;
@@ -310,6 +319,7 @@ const App = () => {
           sharedDoc.off("update", handleDocumentUpdate);
           sharedDoc.destroy();
           ydocRef.current = null;
+          setSharedDoc(null);
           setDocumentReady(false);
           textObserverRef.current = null;
           titleObserverRef.current = null;
@@ -338,6 +348,7 @@ const App = () => {
     }
 
     ydocRef.current = null;
+    setSharedDoc(null);
     textObserverRef.current = null;
     titleObserverRef.current = null;
     updateHandlerRef.current = null;
@@ -490,10 +501,10 @@ const App = () => {
     return (
       <div className="join-container">
         <header className="join-topbar">
-          <a className="join-brand" href="/" aria-label="Real-Time Collaborative Platform home">
+          <Link className="join-brand" href="/" aria-label="Real-Time Collaborative Platform home">
             <span className="join-brand-mark" aria-hidden="true">RT</span>
             <span>Real-Time Collaborative Platform</span>
-          </a>
+          </Link>
           <a className="join-contact" href="https://github.com/mohamedaradaib/Real-Time-Collaborative-Editor">
             Help
           </a>
@@ -694,7 +705,7 @@ const App = () => {
               {renderCursorOverlay({
                 content,
                 cursors: remoteCursors,
-                sharedDoc: ydocRef.current,
+                sharedDoc,
                 localSocketId: socket.id,
                 contentRef: cursorOverlayRef,
               })}
